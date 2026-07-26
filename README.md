@@ -1,6 +1,6 @@
 # Parallel Video Transcoder
 
-An HPC-inspired parallel video processing pipeline designed to eliminate hardware playback constraints on legacy smart TVs. This repository automates codec detection, structural filtering, and core-bounded hardware acceleration to convert modern, high-efficiency AV1 video streams down to universally compatible H.264 main profiles.
+An HPC-inspired parallel video processing pipeline designed to eliminate hardware playback constraints on legacy smart TVs. This repository automates codec detection, structural filtering, process-level isolation, and core-bounded hardware acceleration to convert modern, high-efficiency AV1 video streams down to universally compatible H.264 main profiles.
 
 ---
 
@@ -10,7 +10,7 @@ This project originated from a real-world hardware incompatibility issue. My dad
 
 When plugged into my dad's legacy non-Android smart TV, every video threw a frustrating **"Unsupported Format"** error. 
 
-Legacy television architectures rely on fixed-function Application-Specific Integrated Circuits (ASICs) designed long before AV1 hardware decoding existed. Unable to parse the AV1 bitstream, the TV rejected the files. To fix this without spending hours manually converting media files one by one, I built this parallel transcoding pipeline—transforming a restrictive hardware bottleneck into an optimized multi-core media processing showcase.
+Legacy television architectures rely on fixed-function Application-Specific Integrated Circuits (ASICs) designed long before AV1 hardware decoding existed. Unable to parse the AV1 bitstream, the TV rejected the files. To fix this without spending hours manually converting media files one by one, I built this parallel transcoding pipeline transforming a restrictive hardware bottleneck into an optimized multi-core media processing showcase.
 
 ---
 
@@ -18,27 +18,33 @@ Legacy television architectures rely on fixed-function Application-Specific Inte
 
 ```text
 parallel-video-transcoder/
-├── README.md                   # System design & project documentation
-├── requirements.txt            # Minimal dependency footprint
-├── run.sh                      # Shell-agnostic POSIX entry point
+├── .github/
+│   └── workflows/
+│       └── ci.yml              # CI pipeline running pytest & coverage
 ├── converter/
-│   ├── batch_convert_to_h264.py # Naive sequential baseline script
-│   └── parallel_convert.py     # Production parallel processing pipeline
-└── utils/
-    ├── benchmark.py            # Microarchitectural performance evaluation suite
-    └── check_codec.py          # Fast metadata inspector wrapper
-
-```
-
+│   ├── __init__.py
+│   ├── detector.py             # ffprobe wrappers & metadata inspection
+│   ├── transcode.py            # FFmpeg execution engine & error handling
+│   └── parallel_convert.py     # CLI entry point for parallel execution
+├── tests/
+│   ├── test_detector.py        # Pytest suite for metadata parsing
+│   └── test_transcode.py       # Pytest suite for transcode logic
+├── utils/
+│   ├── benchmark.py            # Performance evaluation suite
+│   └── check_codec.py          # Fast drive inspector wrapper
+├── requirements.txt            # Test framework dependencies
+├── run.sh                      # Shell-agnostic POSIX entry point
+├── SETUP.md                    # System setup & installation manual
+└── README.md                   # System design & architecture docs
 ---
 
 ## Systems Engineering & Performance Architecture
 
-Transcoding high-bitrate media across multiple video files can easily overwhelm low-core consumer CPUs or virtualized development environments (like WSL). This project solves hardware starvation through four core design decisions:
+Transcoding high-bitrate media across multiple video files can easily overwhelm low-core CPUs or virtualized development environments (like WSL). This project solves hardware starvation through four core design decisions:
 
 ### 1. Process Isolation vs. Thread Thrashing
 
-Standard single-instance FFmpeg commands attempt to spawn internal thread pools to saturate all detected CPU cores. Running multiple naive jobs concurrently causes severe kernel-level **Context Switching**—forcing the CPU to constantly flush L1/L2 caches to swap state.
+Standard single-instance FFmpeg commands attempt to spawn internal thread pools to saturate all detected CPU cores. Running multiple naive jobs concurrently causes severe **Context Switching** forcing the CPU to constantly flush L1/L2 caches to swap state.
 
 This pipeline fixes thread thrashing by leveraging Python's `ProcessPoolExecutor` to spawn bounded worker processes corresponding to physical core counts, while explicitly locking each individual FFmpeg sub-process using the `-threads 1` flag. This guarantees core-level isolation and predictable throughput.
 
@@ -53,7 +59,6 @@ Before triggering expensive encoding operations, `utils/check_codec.py` executes
 ### 4. Zero-Copy Audio Stream Copying
 
 Re-encoding audio requires decoding compressed bitstreams into raw PCM waveforms, calculating Fast Fourier Transforms (FFT), and re-compressing them. By specifying `-c:a copy` for standard audio tracks, raw audio packets are transferred byte-for-byte directly into the destination MP4 container without uncompression overhead.
-
 ---
 
 ## Quickstart & Setup
@@ -122,16 +127,12 @@ python3 converter/parallel_convert.py /path/to/media/folder --workers 4
 
 ## Benchmark & Performance Summary
 
-Evaluated on a sample 480p AV1 dataset comparing sequential single-threaded processing against the core-bounded parallel pipeline:
+Evaluated on a sample 480p AV1 media batch (`05 - The World Is A Cycle by Richie Spice.mp4`) comparing single-threaded sequential execution against the core-bounded parallel pipeline:
 
-| Metric | Sequential Baseline (1 Core) | Bounded Parallel Pipeline (2 Cores) |
-| --- | --- | --- |
-| **Wall-Clock Duration** | `120.45s` | `64.72s` |
-| **Transcoding Throughput** | `~24.5 FPS` | `~45.6 FPS` |
-| **Speedup Factor** | **1.0x (Baseline)** | **1.86x Faster** |
+| Metric | Sequential Baseline (1 Worker) | Bounded Parallel Pipeline (2 Workers) |
+| :--- | :--- | :--- |
+| **Wall-Clock Duration** | `30.31s` | `21.07s` |
+| **Transcoding Throughput** | `463.2 FPS` | `666.5 FPS` |
+| **Speedup Factor** | **1.0x (Baseline)** | **1.44x Faster** |
 
-*Parallel scaling yields an ~93% hardware utilization efficiency over theoretical limits, with minimal loss attributed to Python process orchestration.*
-
-```
-
-```
+*Parallel scaling yields a **71.9% hardware utilization efficiency** (+203.3 FPS throughput delta) on a 2-core execution environment, accounting for process orchestration and shared memory bandwidth limits.*

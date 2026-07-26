@@ -1,91 +1,80 @@
+"""CLI entry point for running concurrent video transcoding pipelines with file logging."""
+
+import argparse
+import logging
 import os
-import subprocess
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-# Configurations
-DRIVE_PATH = "/home/ubuntu/projects/Album Downloader Python" 
-VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
-MAX_WORKERS = 2  # Hardcapped to 2 physical cores(that was my computer's yours might be better)
+from converter.detector import VIDEO_EXTENSIONS
+from converter.transcode import transcode_to_h264
 
-def check_codec(file_path):
-    cmd = [
-        "ffprobe", "-v", "error",
-        "-select_streams", "v:0",
-        "-show_entries", "stream=codec_name",
-        "-of", "default=noprint_wrappers=1:nokey=1",
-        file_path
-    ]
-    try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-        return result.stdout.strip()
-    except subprocess.CalledProcessError:
-        return "unknown"
 
-def process_single_video(file_path):
-    """Worker function executed in parallel across cores."""
-    start_time = time.time()
-    filename = os.path.basename(file_path)
-    temp_output = file_path + ".temp.mp4"
-    
-    # Check codec first to avoid unneeded work
-    if check_codec(file_path) != "av1":
-        return f"Skipped (Not AV1): {filename}"
+def setup_logging(log_file: str = "transcoder.log") -> None:
+    """Configures multi-destination logging to stdout and file.
 
-    # -threads 1 prevents ffmpeg from scaling past its assigned worker core
-    cmd = [
-        "nice", "-n", "19",
-        "ffmpeg", "-y", "-i", file_path,
-        "-threads", "1", 
-        "-c:v", "libx264", 
-        "-preset", "ultrafast", 
-        "-profile:v", "main", 
-        "-level", "3.1",
-        "-c:a", "copy",
-        temp_output
-    ]
-    
-    try:
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-        os.remove(file_path)         
-        os.rename(temp_output, file_path) 
-        elapsed = time.time() - start_time
-        return f"Successfully converted {filename} in {elapsed:.2f}s"
-    except subprocess.CalledProcessError:
-        if os.path.exists(temp_output):
-            os.path.exists(temp_output) and os.remove(temp_output)
-        return f"Failed to convert: {filename}"
+    Args:
+        log_file (str): Output file path for log entries. Defaults to 'transcoder.log'.
+    """
+    logger = logging.getLogger()
+    logger.setLevel(logging.INFO)
+    formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
 
-def main():
-    if not os.path.exists(DRIVE_PATH):
-        print(f"Error: Path {DRIVE_PATH} does not exist.")
-        return
+    # Console Handler
+    ch = logging.StreamHandler(sys.stdout)
+    ch.setFormatter(formatter)
+    logger.addHandler(ch)
 
-    print("Initializing HPC-style Parallel Video Processing Pipeline...")
-    print(f"Target Path: {DRIVE_PATH} | Parallel Workers: {MAX_WORKERS}\n")
-    
-    # Discover all target files
+    # File Handler
+    fh = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+    fh.setFormatter(formatter)
+    logger.addHandler(fh)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Parallel AV1 to H.264 Video Transcoder")
+    parser.add_argument("path", nargs="?", default=".", help="Target directory path containing video files")
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 2, help="Number of concurrent process workers")
+    parser.add_argument("--log", type=str, default="transcoder.log", help="Path to log output file")
+    args = parser.parse_args()
+
+    setup_logging(args.log)
+    target_path = os.path.abspath(args.path)
+
+    if not os.path.exists(target_path):
+        logging.error(f"Target directory does not exist: {target_path}")
+        sys.exit(1)
+
+    logging.info(f"Pipeline started | Target: {target_path} | Workers: {args.workers}")
+
     video_files = []
-    for root, _, files in os.walk(DRIVE_PATH):
+    for root, _, files in os.walk(target_path):
         for file in files:
             if file.lower().endswith(VIDEO_EXTENSIONS):
                 video_files.append(os.path.join(root, file))
 
     total_files = len(video_files)
-    print(f"Found {total_files} total videos. Deploying workers...\n")
+    if total_files == 0:
+        logging.info("No matching video files found.")
+        return
 
+    logging.info(f"Discovered {total_files} candidate files. Spawning worker processes...")
     global_start = time.time()
-    
-    # Process Pool Executor manages the 2 parallel worker processes
-    with ProcessPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        futures = {executor.submit(process_single_video, f): f for f in video_files}
-        
+
+    with ProcessPoolExecutor(max_workers=args.workers) as executor:
+        futures = {executor.submit(transcode_to_h264, f, 1): f for f in video_files}
+
         for i, future in enumerate(as_completed(futures), 1):
-            result_message = future.result()
-            print(f"[{i}/{total_files}] {result_message}")
+            success, message, elapsed = future.result()
+            if success:
+                logging.info(f"[{i}/{total_files}] {message} ({elapsed:.2f}s)")
+            else:
+                logging.error(f"[{i}/{total_files}] {message}")
 
     total_elapsed = time.time() - global_start
-    print(f"\nPipeline Complete! Total execution time: {total_elapsed:.2f} seconds.")
+    logging.info(f"Pipeline finished in {total_elapsed:.2f}s. Log saved to '{args.log}'.")
+
 
 if __name__ == "__main__":
     main()

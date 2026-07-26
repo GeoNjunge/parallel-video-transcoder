@@ -1,58 +1,127 @@
-## Setup & Execution Guide
+### `SETUP.md`
 
-### Prerequisites
+# Installation & Setup Guide
 
-Make sure `ffmpeg` and `ffprobe` are installed on your system.
+This guide walks you through setting up system dependencies, virtual environments, usage modes, and testing infrastructure for the **Parallel Video Transcoder**.
 
-* **Linux/WSL:**
+---
+
+## System Prerequisites
+
+The underlying processing engine relies on `ffmpeg` and `ffprobe` multimedia binaries to inspect containers and transcode video streams.
+
+### 1. Install System Multimedia Binaries
+
+* **Linux (Ubuntu / Debian / WSL):**
+  ```bash
+  sudo apt update && sudo apt install -y ffmpeg
+  ```
+
+* **macOS (via Homebrew):**
+    ```bash
+    brew install ffmpeg
+
+    ```
+
+
+* **Windows (via Winget / Chocolatey):**
+    ```cmd
+    winget install Gyan.FFmpeg
+    ```
+
+
+
+Verify installation by checking that both binaries are accessible in your path:
+
 ```bash
-sudo apt update && sudo apt install ffmpeg -y
+ffmpeg -version
+ffprobe -version
 
 ```
 
+---
 
-* **macOS:**
+## Python Environment Setup
+
+### 1. Clone the Repository
+
 ```bash
-brew install ffmpeg
-
-```
-
-### Quickstart
-
-1. **Clone & Virtual Environment Setup**:
-```bash
-git clone https://github.com/GeoNjunge/parallel-video-transcoder.git
+git clone [https://github.com/GeoNjunge/parallel-video-transcoder.git](https://github.com/GeoNjunge/parallel-video-transcoder.git)
 cd parallel-video-transcoder
+
+```
+
+### 2. Initialize Virtual Environment
+
+Create and activate an isolated Python 3 environment to manage packages cleanly:
+
+```bash
+# Create virtual environment
 python3 -m venv venv
+
+# Activate environment (Linux / macOS)
 source venv/bin/activate
 
+# Activate environment (Windows PowerShell)
+# .\venv\Scripts\Activate.ps1
+
 ```
 
-2. **Grant Execution Permissions**:
+### 3. Install Python Dependencies
+
+Install testing frameworks and coverage modules:
+
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+
+```
+
+---
+
+## Execution & Workflow Interfaces
+
+Make the universal POSIX script executable:
+
 ```bash
 chmod +x run.sh
 
 ```
 
+### Option A: Using the `run.sh` Shell Script
 
-3. **Usage via `run.sh**`:
-* **Convert videos in a folder/USB**:
+The shell script routes standard CLI invocations:
+
 ```bash
-./run.sh convert /path/to/media/folder
+# Convert all AV1 videos in a target directory
+./run.sh convert /path/to/your/usb_drive
+
+# Run performance microbenchmarks against an AV1 sample
+./run.sh benchmark /path/to/your/usb_drive
 
 ```
 
-* **Run system benchmark**:
+### Option B: Direct Python Script Invocation
+
+For fine-grained control over process workers or custom log output paths:
+
 ```bash
-./run.sh benchmark /path/to/media/folder
+# Run parallel transcode with 4 workers and custom log destination
+python3 converter/parallel_convert.py /path/to/media --workers 4 --log output.log
+
+# Run standalone codec inspector
+python3 utils/check_codec.py /path/to/media
 
 ```
 
+---
 
+## Running Unit Tests & CI Pipeline
 
+Run the full unit test suite using `pytest`:
 
-4. **Direct Python Execution**:
 ```bash
-python3 converter/parallel_convert.py /path/to/media --workers 4
+# Run tests with terminal coverage summary
+pytest --cov=converter --cov-report=term-missing
 
 ```

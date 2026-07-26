@@ -2,7 +2,7 @@ import os
 import subprocess
 
 # Update this to your drive's path, e.g., 'D:\\' or '/Volumes/MyUSB'
-DRIVE_PATH = "." 
+DRIVE_PATH = "/home/ubuntu/projects/Album Downloader Python/Best of Reggea2" 
 VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
 
 def get_video_info(file_path):

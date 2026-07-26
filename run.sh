@@ -2,8 +2,8 @@
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
-CONVERTER_SCRIPT="$SCRIPT_DIR/converter/parallel_convert.py"
-BENCHMARK_SCRIPT="$SCRIPT_DIR/utils/benchmark.py"
+# Ensure we are operating from the project root directory
+cd "$SCRIPT_DIR" || exit 1
 
 show_help() {
     echo "Usage: ./run.sh [command] [path]"
@@ -17,13 +17,12 @@ show_help() {
 case "$1" in
     convert)
         echo "Launching Parallel Transcoder Pipeline..."
-        python3 "$CONVERTER_SCRIPT" "${2:-.}"
+        python3 -m converter.parallel_convert "${2:-.}"
         ;;
     benchmark)
         echo "Initializing Microbenchmarking Suite..."
-        python3 "$BENCHMARK_SCRIPT" "${2:-.}"
+        python3 -m utils.benchmark "${2:-.}"
         ;;
-        
     *)
         show_help
         exit 1
