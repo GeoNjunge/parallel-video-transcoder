@@ -113,6 +113,14 @@ python3 converter/parallel_convert.py /path/to/media --workers 4 --log output.lo
 python3 utils/check_codec.py /path/to/media
 
 ```
+# Converting VCD files to h264 e.g on a CD
+# mount cd
+
+# Create local folder for converted VCD tracks
+mkdir -p ~/vcd_album
+
+# Execute parallel transcoding from optical drive to local folder
+python3 -m converter.parallel_convert /mnt/i/MPEGAV --output ~/vcd_album --workers 4
 
 ---
 

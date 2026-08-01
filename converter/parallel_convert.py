@@ -34,9 +34,12 @@ def setup_logging(log_file: str = "transcoder.log") -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Parallel AV1 to H.264 Video Transcoder")
-    parser.add_argument("path", nargs="?", default=".", help="Target directory path containing video files")
+
+    parser.add_argument("path", nargs="?", default=".", help="Target directory containing video files")
+    parser.add_argument("--output", type=str, default=None, help="Output directory for transcoded files (useful for read-only optical drives)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2, help="Number of concurrent process workers")
     parser.add_argument("--log", type=str, default="transcoder.log", help="Path to log output file")
+    
     args = parser.parse_args()
 
     setup_logging(args.log)
@@ -63,7 +66,10 @@ def main() -> None:
     global_start = time.time()
 
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
-        futures = {executor.submit(transcode_to_h264, f, 1): f for f in video_files}
+        futures = {
+            executor.submit(transcode_to_h264, f, 1, args.output): f 
+            for f in video_files
+        }
 
         for i, future in enumerate(as_completed(futures), 1):
             success, message, elapsed = future.result()

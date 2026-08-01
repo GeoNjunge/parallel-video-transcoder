@@ -4,7 +4,7 @@ import os
 import subprocess
 from typing import Tuple
 
-VIDEO_EXTENSIONS: Tuple[str, ...] = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
+VIDEO_EXTENSIONS: Tuple[str, ...] = ('.mp4', '.mkv', '.avi', '.mov', '.m4v', '.dat')
 
 
 def check_codec(file_path: str) -> str:
