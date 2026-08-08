@@ -1,67 +1,23 @@
-Here is a production-ready `.gitignore` tailored specifically for Python projects, virtual environments, unit testing (`pytest`), and FFmpeg/media transcode output artifacts:
-
-```gitignore
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Pytest / Unit Test / Coverage artifacts
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.noserc
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-
-# Virtual Environments
+# Environments
 venv/
-env/
-ENV/
-env.bak/
-venv.bak/
-.venv/
+.env
 
-# Transcoder & Benchmark Output Artifacts / Logs
+# Transcoder Output & Logs
 *.log
 transcoder.log
-*.temp.mp4
+vcd_ripped/
 /tmp/transcode_bench/
 
-# IDEs & System Files
-.vscode/
-.idea/
-*.swp
-*.swo
-.DS_Store
-Thumbs.db
+# Packaging
+*.egg-info/
+dist/
+build/
 
-# Secrets
-.env
+# Local only files
+/converter/batch_convert_to_h264.py
+/utils/check_codec.py
