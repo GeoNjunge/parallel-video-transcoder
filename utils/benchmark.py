@@ -1,3 +1,9 @@
+"""Transcoder Microbenchmark Suite.
+
+Measures multi-core execution throughput (FPS) and speedup factors across
+sequential and process-pool execution strategies.
+"""
+
 import argparse
 import os
 import subprocess
@@ -7,8 +13,32 @@ from concurrent.futures import ProcessPoolExecutor
 VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
 TEMP_OUT_DIR = "/tmp/transcode_bench"
 
-def find_first_av1_file(root_dir: str):
-    """Locates an AV1 video sample to run throughput benchmarks against."""
+"""Transcoder Microbenchmark Suite.
+
+Measures multi-core execution throughput (FPS) and speedup factors across
+sequential and process-pool execution strategies.
+"""
+
+import argparse
+import os
+import subprocess
+import time
+from concurrent.futures import ProcessPoolExecutor
+from typing import Optional
+
+VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
+TEMP_OUT_DIR = "/tmp/transcode_bench"
+
+
+def find_first_av1_file(root_dir: str) -> Optional[str]:
+    """Scans directory tree to locate an AV1 encoded video for benchmarking.
+
+    Args:
+        root_dir (str): Root directory path to initiate recursive scan.
+
+    Returns:
+        Optional[str]: Absolute path to the first AV1 video found, or None.
+    """
     for root, _, files in os.walk(root_dir):
         for file in files:
             if file.lower().endswith(VIDEO_EXTENSIONS):
@@ -26,8 +56,16 @@ def find_first_av1_file(root_dir: str):
                     continue
     return None
 
+
 def get_frame_count(file_path: str) -> int:
-    """Extracts total video frame count to measure processing throughput (FPS)."""
+    """Extracts total frame count from a video stream via ffprobe.
+
+    Args:
+        file_path (str): Target video file path.
+
+    Returns:
+        int: Total number of frames detected, or fallback estimate (500) on failure.
+    """
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0", 
         "-show_entries", "stream=nb_frames", "-of", "default=noprint_wrappers=1:nokey=1", 
@@ -37,10 +75,20 @@ def get_frame_count(file_path: str) -> int:
         res = subprocess.run(cmd, capture_output=True, text=True, check=True)
         return int(res.stdout.strip())
     except (subprocess.CalledProcessError, ValueError):
-        return 500  # Default fallback frame count estimate
+        return 500
 
-def run_ffmpeg(file_path: str, output_path: str, threads: int = 1):
-    """Executes FFmpeg transcoding with bounded core thread limits."""
+
+def run_ffmpeg(file_path: str, output_path: str, threads: int = 1) -> None:
+    """Executes FFmpeg H.264 transcoding with worker thread constraints.
+
+    Args:
+        file_path (str): Source input video file.
+        output_path (str): Target output file destination.
+        threads (int, optional): Thread cap for FFmpeg execution. Defaults to 1.
+
+    Raises:
+        subprocess.CalledProcessError: If FFmpeg execution fails.
+    """
     cmd = [
         "ffmpeg", "-y", "-i", file_path,
         "-threads", str(threads),
@@ -49,6 +97,7 @@ def run_ffmpeg(file_path: str, output_path: str, threads: int = 1):
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
+    
 def main():
     parser = argparse.ArgumentParser(description="Transcoder Microbenchmark Suite")
     parser.add_argument("path", nargs="?", default=".", help="Directory to scan for AV1 test sample")

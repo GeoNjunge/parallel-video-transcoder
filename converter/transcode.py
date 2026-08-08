@@ -7,7 +7,7 @@ from typing import Tuple, Optional
 from converter.detector import check_codec
 
 # Codecs that require transcoding to H.264 for legacy compatibility
-TARGET_CODECS = {"av1", "mpeg1video", "mpeg2video"}
+TARGET_CODECS = {"av1", "mpeg1video", "mpeg2video", "mp4"}
 
 
 def transcode_to_h264(file_path: str, threads: int = 1, output_dir: Optional[str] = None) -> Tuple[bool, str, float]:

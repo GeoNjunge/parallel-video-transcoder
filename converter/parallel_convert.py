@@ -9,7 +9,14 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from converter.detector import VIDEO_EXTENSIONS
 from converter.transcode import transcode_to_h264
+from dotenv import load_dotenv
 
+load_dotenv(".env")
+
+DRIVE_PATH = os.environ.get("DRIVE_PATH")
+
+if not DRIVE_PATH:
+    raise RuntimeError("Missing drive path from environment")
 
 def setup_logging(log_file: str = "transcoder.log") -> None:
     """Configures multi-destination logging to stdout and file.
@@ -35,7 +42,7 @@ def setup_logging(log_file: str = "transcoder.log") -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Parallel AV1 to H.264 Video Transcoder")
 
-    parser.add_argument("path", nargs="?", default=".", help="Target directory containing video files")
+    parser.add_argument("path", nargs="?", default=DRIVE_PATH, help="Target directory containing video files")
     parser.add_argument("--output", type=str, default=None, help="Output directory for transcoded files (useful for read-only optical drives)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2, help="Number of concurrent process workers")
     parser.add_argument("--log", type=str, default="transcoder.log", help="Path to log output file")
