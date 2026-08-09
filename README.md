@@ -6,9 +6,9 @@ An HPC-inspired parallel video processing pipeline designed to eliminate hardwar
 
 ## The Origin: Digitizing Media for Dad's Legacy TV
 
-This project originated from a real-world hardware incompatibility issue. My dad wanted to digitize his older video collection and convert downloaded files onto a FAT32 USB drive to watch on his living room TV. However, modern video downloaders frequently compress files using the newer **AV1 codec**. 
+This project originated from a real-world hardware incompatibility issue. My dad wanted to digitize his older video collection and convert downloaded and CD files onto a FAT32 USB drive to watch on his living room TV. However, modern video downloaders frequently compress files using the newer **AV1 codec**.
 
-When plugged into my dad's legacy non-Android smart TV, every video threw a frustrating **"Unsupported Format"** error. 
+When plugged into my dad's legacy non-Android smart TV, every video threw a frustrating **"Unsupported Format"** error.
 
 Legacy television architectures rely on fixed-function Application-Specific Integrated Circuits (ASICs) designed long before AV1 hardware decoding existed. Unable to parse the AV1 bitstream, the TV rejected the files. To fix this without spending hours manually converting media files one by one, I built this parallel transcoding pipeline transforming a restrictive hardware bottleneck into an optimized multi-core media processing showcase.
 
@@ -20,22 +20,31 @@ Legacy television architectures rely on fixed-function Application-Specific Inte
 parallel-video-transcoder/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml              # CI pipeline running pytest & coverage
+│       ├── ci.yml               # Automated Pytest & test coverage pipeline
+│       └── docker-publish.yml   # Multi-platform Docker build & Docker Hub publish
 ├── converter/
 │   ├── __init__.py
-│   ├── detector.py             # ffprobe wrappers & metadata inspection
-│   ├── transcode.py            # FFmpeg execution engine & error handling
-│   └── parallel_convert.py     # CLI entry point for parallel execution
+│   ├── detector.py              # ffprobe wrappers & metadata inspection
+│   ├── transcode.py             # FFmpeg execution engine & error handling
+│   └── parallel_convert.py      # CLI entry point for parallel execution
+├── docs/
+│   ├── ARCHITECTURE.md          # Deep dive system design & sequence flow
+│   └── CONTRIBUTORS.md          # Contribution guidelines & team metadata
 ├── tests/
-│   ├── test_detector.py        # Pytest suite for metadata parsing
-│   └── test_transcode.py       # Pytest suite for transcode logic
+│   ├── test_detector.py         # Pytest suite for metadata parsing
+│   └── test_transcode.py        # Pytest suite for transcode logic
 ├── utils/
-│   ├── benchmark.py            # Performance evaluation suite
-│   └── check_codec.py          # Fast drive inspector wrapper
-├── requirements.txt            # Test framework dependencies
-├── run.sh                      # Shell-agnostic POSIX entry point
-├── SETUP.md                    # System setup & installation manual
-└── README.md                   # System design & architecture docs
+│   ├── benchmark.py             # Performance evaluation suite
+│   └── check_codec.py           # Fast drive inspector wrapper
+├── Dockerfile                   # Container specification bundling FFmpeg & Python
+├── docker-compose.yml           # Local volume mapping & container runtime orchestration
+├── requirements.txt             # Dependency definitions
+├── run.sh                       # POSIX shell entry point
+├── SETUP.md                     # Manual system installation guide
+└── README.md                    # Core system documentation
+
+```
+
 ---
 
 ## Systems Engineering & Performance Architecture
@@ -59,21 +68,54 @@ Before triggering expensive encoding operations, `utils/check_codec.py` executes
 ### 4. Zero-Copy Audio Stream Copying
 
 Re-encoding audio requires decoding compressed bitstreams into raw PCM waveforms, calculating Fast Fourier Transforms (FFT), and re-compressing them. By specifying `-c:a copy` for standard audio tracks, raw audio packets are transferred byte-for-byte directly into the destination MP4 container without uncompression overhead.
+
 ---
 
-## Quickstart & Setup
+## Containerization & CI/CD Pipeline
+
+The project is packaged as a standalone Docker image and automatically published via GitHub Actions.
+
+### 1. Running with Docker Compose (Recommended)
+
+Mount your local video input and output folders without installing `ffmpeg` or `python` on the host machine:
+
+```bash
+# Pull and start the container via Docker Compose
+docker compose up
+
+```
+
+### 2. Running directly via Docker Hub Image
+
+```bash
+# Pull the latest published image
+docker pull geonjunge/parallel-video-transcoder:latest
+
+# Execute conversion on mounted media volumes
+docker run --rm \
+  -v /path/to/your/input:/app/media_input \
+  -v /path/to/your/output:/app/media_output \
+  geonjunge/parallel-video-transcoder:latest
+
+```
+
+---
+
+## Local Setup & Native Execution
 
 ### Prerequisites
 
-Ensure `ffmpeg` and `ffprobe` binaries are available in your system path.
+If running natively without Docker, ensure `ffmpeg` and `ffprobe` binaries are available in your system path.
 
 * **Linux / Debian / WSL:**
+
 ```bash
 sudo apt update && sudo apt install ffmpeg -y
 
 ```
 
 * **macOS:**
+
 ```bash
 brew install ffmpeg
 
@@ -82,28 +124,32 @@ brew install ffmpeg
 ### Installation
 
 1. **Clone the repository:**
+
 ```bash
-git clone [https://github.com/GeoNjunge/parallel-video-transcoder.git](https://github.com/GeoNjunge/parallel-video-transcoder.git)
+git clone https://github.com/GeoNjunge/parallel-video-transcoder.git
 cd parallel-video-transcoder
 
 ```
 
 2. **Initialize Python virtual environment:**
+
 ```bash
 python3 -m venv venv
 source venv/bin/activate
+pip install -r requirements.txt
 
 ```
 
-
 3. **Set execution permissions:**
+
 ```bash
 chmod +x run.sh
 
 ```
+
 ---
 
-## Usage Instructions
+## Native Usage Instructions
 
 Use the POSIX wrapper script (`run.sh`) to execute conversion or evaluation workloads:
 
@@ -130,7 +176,7 @@ python3 converter/parallel_convert.py /path/to/media/folder --workers 4
 Evaluated on a sample 480p AV1 media batch (`05 - The World Is A Cycle by Richie Spice.mp4`) comparing single-threaded sequential execution against the core-bounded parallel pipeline:
 
 | Metric | Sequential Baseline (1 Worker) | Bounded Parallel Pipeline (2 Workers) |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | **Wall-Clock Duration** | `30.31s` | `21.07s` |
 | **Transcoding Throughput** | `463.2 FPS` | `666.5 FPS` |
 | **Speedup Factor** | **1.0x (Baseline)** | **1.44x Faster** |

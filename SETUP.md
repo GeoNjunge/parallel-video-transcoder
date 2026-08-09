@@ -1,5 +1,3 @@
-### `SETUP.md`
-
 # Installation & Setup Guide
 
 This guide walks you through setting up system dependencies, virtual environments, usage modes, and testing infrastructure for the **Parallel Video Transcoder**.
@@ -117,11 +115,12 @@ python3 utils/check_codec.py /path/to/media
 # mount cd
 
 # Create local folder for converted VCD tracks
+```bash
 mkdir -p ~/vcd_album
 
 # Execute parallel transcoding from optical drive to local folder
 python3 -m converter.parallel_convert /mnt/i/MPEGAV --output ~/vcd_album --workers 4
-
+```
 ---
 
 ## Running Unit Tests & CI Pipeline
