@@ -31,7 +31,8 @@ parallel-video-transcoder/
 │   └── CONTRIBUTORS.md          # Contribution guidelines
 ├── tests/
 │   ├── test_detector.py         # Pytest suite for metadata parsing
-│   └── test_transcode.py        # Pytest suite for transcode logic and CLI help
+│   ├── test_transcode.py        # Pytest suite for transcode logic and CLI help
+│   └── test_stage.py            # Pytest suite for the sequential media copy
 ├── utils/
 │   ├── benchmark.py             # Separate sequential vs. process-pool benchmark
 │   └── rip_vcd.py               # Sequential VCD .DAT / .cda ripper
