@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  transcoder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: parallel_video_transcoder
+    volumes:
+      # Mount local media folder to container target
+      - ./media_input:/app/media_input
+      - ./media_output:/app/media_output
+    environment:
+      - DRIVE_PATH=/app/media_input
+    # Command arguments appended to ENTRYPOINT
+    command: ["/app/media_input", "--output", "/app/media_output", "--workers", "4"]

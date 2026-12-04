@@ -31,7 +31,8 @@ def check_codec(file_path: str) -> str:
     ]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=15)
-        return result.stdout.strip().lower()
+        codec = result.stdout.strip().lower()
+        return codec if codec else "unknown"
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
         return "unknown"
 

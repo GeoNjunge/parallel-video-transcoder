@@ -9,14 +9,6 @@ import sys
 import subprocess
 import argparse
 from typing import List
-from dotenv import load_dotenv
-
-load_dotenv(".env")
-
-DRIVE_PATH=os.environ.get("DRIVE_PATH")
-
-if not DRIVE_PATH:
-    raise RuntimeError
 
 def get_files(vcd_path: str) -> List[str]:
     """Finds and sorts all .DAT and .cda files in the VCD directory."""

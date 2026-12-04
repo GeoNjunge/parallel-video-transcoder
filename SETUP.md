@@ -18,23 +18,18 @@ The underlying processing engine relies on `ffmpeg` and `ffprobe` multimedia bin
 * **macOS (via Homebrew):**
     ```bash
     brew install ffmpeg
-
     ```
-
 
 * **Windows (via Winget / Chocolatey):**
     ```cmd
     winget install Gyan.FFmpeg
     ```
 
-
-
 Verify installation by checking that both binaries are accessible in your path:
 
 ```bash
 ffmpeg -version
 ffprobe -version
-
 ```
 
 ---
@@ -44,9 +39,8 @@ ffprobe -version
 ### 1. Clone the Repository
 
 ```bash
-git clone [https://github.com/GeoNjunge/parallel-video-transcoder.git](https://github.com/GeoNjunge/parallel-video-transcoder.git)
+git clone https://github.com/GeoNjunge/parallel-video-transcoder.git
 cd parallel-video-transcoder
-
 ```
 
 ### 2. Initialize Virtual Environment
@@ -62,73 +56,86 @@ source venv/bin/activate
 
 # Activate environment (Windows PowerShell)
 # .\venv\Scripts\Activate.ps1
-
 ```
 
 ### 3. Install Python Dependencies
 
-Install testing frameworks and coverage modules:
+`requirements.txt` installs the runtime dependency (`python-dotenv`) and the test tools. `setup.py` installs the package and the `transcode-cli` command. There is no extras group such as `[dev]`.
 
 ```bash
 pip install --upgrade pip
 pip install -r requirements.txt
-
+pip install -e .
 ```
+
+### 4. Optional environment file
+
+`DRIVE_PATH` is optional. Copy the example only if you want the CLI to default to a directory when you do not pass one:
+
+```bash
+cp .env.example .env
+```
+
+```text
+DRIVE_PATH=/path/to/media
+```
+
+An explicit command-line path works without this file.
 
 ---
 
 ## Execution & Workflow Interfaces
 
-Make the universal POSIX script executable:
+Make the POSIX script executable:
 
 ```bash
 chmod +x run.sh
-
 ```
 
 ### Option A: Using the `run.sh` Shell Script
 
-The shell script routes standard CLI invocations:
-
 ```bash
-# Convert all AV1 videos in a target directory
+# Convert supported videos in a target directory
 ./run.sh convert /path/to/your/usb_drive
 
-# Run performance microbenchmarks against an AV1 sample
+# Run the separate benchmark against a directory with an AV1 sample
 ./run.sh benchmark /path/to/your/usb_drive
-
 ```
 
-### Option B: Direct Python Script Invocation
-
-For fine-grained control over process workers or custom log output paths:
+### Option B: Direct Python invocation
 
 ```bash
-# Run parallel transcode with 4 workers and custom log destination
-python3 converter/parallel_convert.py /path/to/media --workers 4 --log output.log
+# Run parallel transcode with 4 workers and a custom log path
+python3 -m converter.parallel_convert /path/to/media --workers 4 --log output.log
 
-# Run standalone codec inspector
-python3 utils/check_codec.py /path/to/media
-
+# Same command after pip install -e .
+transcode-cli /path/to/media --workers 4 --log output.log
 ```
-# Converting VCD files to h264 e.g on a CD
-# mount cd
 
-# Create local folder for converted VCD tracks
+### Converting VCD files to H.264
+
+`utils/rip_vcd.py` reads `.DAT` and `.cda` tracks one at a time. It does not need `DRIVE_PATH`.
+
 ```bash
 mkdir -p ~/vcd_album
 
-# Execute parallel transcoding from optical drive to local folder
-python3 -m converter.parallel_convert /mnt/i/MPEGAV --output ~/vcd_album --workers 4
+# Prompt for each track name
+python3 -m utils.rip_vcd /mnt/i/MPEGAV --output ~/vcd_album
+
+# Or number tracks automatically
+python3 -m utils.rip_vcd /mnt/i/MPEGAV --output ~/vcd_album --auto
 ```
----
 
-## Running Unit Tests & CI Pipeline
-
-Run the full unit test suite using `pytest`:
+For a batch of files that are already on disk, point the parallel converter at the folder:
 
 ```bash
-# Run tests with terminal coverage summary
-pytest --cov=converter --cov-report=term-missing
+python3 -m converter.parallel_convert /mnt/i/MPEGAV --output ~/vcd_album --workers 4
+```
 
+---
+
+## Running Unit Tests
+
+```bash
+pytest --cov=converter --cov-report=term-missing
 ```

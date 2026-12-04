@@ -21,3 +21,4 @@ build/
 # Local only files
 /converter/batch_convert_to_h264.py
 /utils/check_codec.py
+.vscode

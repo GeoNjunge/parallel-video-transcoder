@@ -16,7 +16,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up QEMU
+      - name: Extract Docker image metadata
         uses: docker/metadata-action@v6
         id: meta
         with:

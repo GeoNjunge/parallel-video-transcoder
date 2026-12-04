@@ -15,9 +15,6 @@ load_dotenv(".env")
 
 DRIVE_PATH = os.environ.get("DRIVE_PATH")
 
-if not DRIVE_PATH:
-    raise RuntimeError("Missing drive path from environment")
-
 def setup_logging(log_file: str = "transcoder.log") -> None:
     """Configures multi-destination logging to stdout and file.
 
@@ -50,10 +47,19 @@ def main() -> None:
     args = parser.parse_args()
 
     setup_logging(args.log)
+
+    if not args.path:
+        logging.error("No input path provided. Pass a directory or set DRIVE_PATH in the environment.")
+        sys.exit(1)
+
+    if args.workers < 1:
+        logging.error(f"Worker count must be a positive integer, got {args.workers}.")
+        sys.exit(1)
+
     target_path = os.path.abspath(args.path)
 
-    if not os.path.exists(target_path):
-        logging.error(f"Target directory does not exist: {target_path}")
+    if not os.path.isdir(target_path):
+        logging.error(f"Target path is not a directory: {target_path}")
         sys.exit(1)
 
     logging.info(f"Pipeline started | Target: {target_path} | Workers: {args.workers}")
@@ -74,12 +80,18 @@ def main() -> None:
 
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         futures = {
-            executor.submit(transcode_to_h264, f, 1, args.output): f 
+            executor.submit(transcode_to_h264, f, 1, args.output, target_path): f 
             for f in video_files
         }
 
         for i, future in enumerate(as_completed(futures), 1):
-            success, message, elapsed = future.result()
+            source = futures[future]
+            try:
+                success, message, elapsed = future.result()
+            except Exception as err:
+                logging.error(f"[{i}/{total_files}] Unexpected failure for {os.path.basename(source)}: {err}")
+                continue
+
             if success:
                 logging.info(f"[{i}/{total_files}] {message} ({elapsed:.2f}s)")
             else:

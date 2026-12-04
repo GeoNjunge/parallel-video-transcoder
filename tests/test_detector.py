@@ -22,6 +22,17 @@ def test_check_codec_success(mock_run, tmp_path):
 
 
 @patch("subprocess.run")
+def test_check_codec_empty_output(mock_run, tmp_path):
+    test_file = tmp_path / "sample.mp4"
+    test_file.write_text("dummy content")
+
+    mock_run.return_value = MagicMock(stdout=" \n", returncode=0)
+    codec = check_codec(str(test_file))
+
+    assert codec == "unknown"
+
+
+@patch("subprocess.run")
 def test_check_codec_ffprobe_error(mock_run, tmp_path):
     test_file = tmp_path / "sample.mp4"
     test_file.write_text("dummy content")
