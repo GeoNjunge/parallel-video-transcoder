@@ -21,7 +21,8 @@ parallel-video-transcoder/
 ├── .github/
 │   └── workflows/
 │       ├── test.yml             # Pytest on Python 3.9, 3.10, and 3.11
-│       └── docker-publish.yml   # Docker image build and Docker Hub publish
+│       ├── docker-publish.yml   # Docker image build and Docker Hub publish
+│       └── smoke.yml            # Pull the Docker Hub image, follow the install docs, convert short clips
 ├── converter/
 │   ├── detector.py              # ffprobe wrappers and metadata inspection
 │   ├── transcode.py             # FFmpeg execution and error handling
@@ -89,15 +90,17 @@ docker compose up
 The image entry point is the converter CLI, so the container still needs a directory argument:
 
 ```bash
-docker pull geonjunge/parallel-video-transcoder:latest
+docker pull unfitbeard/parallel-video-transcoder:latest
 
 docker run --rm \
   -v /path/to/your/input:/app/media_input \
   -v /path/to/your/output:/app/media_output \
-  geonjunge/parallel-video-transcoder:latest \
+  unfitbeard/parallel-video-transcoder:latest \
   /app/media_input --output /app/media_output --workers 4
 
 ```
+
+GitHub Actions pulls `unfitbeard/parallel-video-transcoder:latest` after each published build, and again every Monday. That job runs the Docker command above against short generated AV1, MPEG-1, and MPEG-2 clips, and checks that H.264 files are left alone. A second job follows the native install steps below (`ffmpeg`, a virtualenv, `pip install -e .`, `transcode-cli`, and `./run.sh`) on every push and pull request. Run the workflow by hand from the Actions tab when you want to recheck the published image without pulling it locally.
 
 ---
 

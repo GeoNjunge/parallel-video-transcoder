@@ -1,0 +1,244 @@
+name: Docker Hub Smoke Test
+
+# The published image is too large to pull on a small connection. This workflow
+# pulls it on GitHub-hosted runners, follows the documented install paths, and
+# converts short synthetic clips (AV1, MPEG-1, MPEG-2) to H.264.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Catch a broken published image even when nothing is pushed.
+    - cron: "0 6 * * 1"
+  workflow_run:
+    workflows: ["Build and Push Docker Image"]
+    types: [completed]
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  dockerhub-image:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event_name == 'schedule'
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: unfitbeard/parallel-video-transcoder:latest
+    steps:
+      - name: Checkout smoke scripts
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg for sample generation and output checks
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Confirm the README still documents this image
+        run: |
+          set -euo pipefail
+          grep -q 'docker pull unfitbeard/parallel-video-transcoder:latest' README.md
+          grep -q '/app/media_input --output /app/media_output --workers 4' README.md
+          grep -q 'docker compose up' README.md
+
+      - name: Create short clips
+        run: bash .github/scripts/smoke_samples.sh media_input
+
+      - name: Pull the published image
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format 'id={{.Id}}'
+
+      - name: Check the image matches the documented toolchain
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint ffmpeg "$IMAGE" -version
+          docker run --rm --entrypoint ffprobe "$IMAGE" -version
+          docker run --rm --entrypoint python "$IMAGE" -c "import converter.parallel_convert, converter.transcode, converter.detector"
+          help=$(docker run --rm "$IMAGE" --help)
+          echo "$help" | grep -q -- '--output'
+          echo "$help" | grep -q -- '--workers'
+          echo "$help" | grep -q -- '--log'
+          echo "$help" | grep -q -- '--stage'
+          docker run --rm --entrypoint transcode-cli "$IMAGE" --help | grep -q -- '--workers'
+
+      - name: Convert using the documented Docker Hub command
+        run: |
+          set -euo pipefail
+          mkdir -p media_output
+          docker run --rm \
+            -v "$PWD/media_input:/app/media_input" \
+            -v "$PWD/media_output:/app/media_output" \
+            "$IMAGE" \
+            /app/media_input --output /app/media_output --workers 4 \
+            --log /app/media_output/transcoder.log
+
+      - name: Confirm codecs, skips, and an unchanged input directory
+        run: bash .github/scripts/smoke_assert.sh media_input media_output media_output/transcoder.log
+
+      - name: Reject a run with no input path and a non-positive worker count
+        run: |
+          set -euo pipefail
+          set +e
+          docker run --rm "$IMAGE" > no_path.log 2>&1
+          no_path_status=$?
+          docker run --rm "$IMAGE" /app/media_input --workers 0 > bad_workers.log 2>&1
+          bad_workers_status=$?
+          set -e
+          test "$no_path_status" -ne 0
+          test "$bad_workers_status" -ne 0
+          grep -q "No input path provided" no_path.log
+          grep -q "Worker count must be a positive integer" bad_workers.log
+
+      - name: Convert via DRIVE_PATH when no directory argument is passed
+        run: |
+          set -euo pipefail
+          mkdir -p env_in env_out
+          cp media_input/sample_mpeg2.mkv env_in/
+          docker run --rm \
+            -e DRIVE_PATH=/data/in \
+            -v "$PWD/env_in:/data/in" \
+            -v "$PWD/env_out:/data/out" \
+            "$IMAGE" \
+            --output /data/out --workers 1 --log /data/out/transcoder.log
+          test -s env_out/sample_mpeg2.mp4
+          codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 env_out/sample_mpeg2.mp4 | head -n 1)
+          test "$codec" = "h264"
+          grep -q "Successfully converted sample_mpeg2.mkv" env_out/transcoder.log
+
+      - name: Stage a directory the way a CD or DVD run does
+        run: |
+          set -euo pipefail
+          mkdir -p disc stage_out
+          cp media_input/sample_mpeg2.mkv disc/
+          docker run --rm \
+            -v "$PWD/disc:/disc:ro" \
+            -v "$PWD/stage_out:/app/media_output" \
+            "$IMAGE" \
+            /disc --stage --workers 1 --output /app/media_output --log /app/media_output/stage.log
+          test -s stage_out/sample_mpeg2.mp4
+          codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 stage_out/sample_mpeg2.mp4 | head -n 1)
+          test "$codec" = "h264"
+          grep -q "Copying sample_mpeg2.mkv" stage_out/stage.log
+          grep -q "Successfully converted sample_mpeg2.mkv" stage_out/stage.log
+
+      - name: Upload smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-logs
+          if-no-files-found: ignore
+          path: |
+            media_output
+            env_out
+            stage_out
+            no_path.log
+            bad_workers.log
+
+  documented-install:
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg the way SETUP.md describes
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Install the package the way SETUP.md describes
+        run: |
+          set -euo pipefail
+          python3 -m venv venv
+          # shellcheck disable=SC1091
+          . venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+          command -v transcode-cli
+          chmod +x run.sh
+          test -x run.sh
+
+      - name: Check CLI help and the wrapper without a .env file
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . venv/bin/activate
+          unset DRIVE_PATH
+          transcode-cli --help | grep -q -- '--workers'
+          python3 -m converter.parallel_convert --help | grep -q -- '--stage'
+          set +e
+          ./run.sh > runsh_help.txt 2>&1
+          help_status=$?
+          transcode-cli "$PWD" --workers 0 > bad_workers.log 2>&1
+          workers_status=$?
+          transcode-cli /no/such/media > missing_dir.log 2>&1
+          missing_status=$?
+          set -e
+          test "$help_status" -ne 0
+          grep -q "Usage:" runsh_help.txt
+          test "$workers_status" -ne 0
+          grep -q "Worker count must be a positive integer" bad_workers.log
+          test "$missing_status" -ne 0
+          grep -q "Target path is not a directory" missing_dir.log
+
+      - name: Create short clips and convert with transcode-cli
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . venv/bin/activate
+          bash .github/scripts/smoke_samples.sh native_input
+          mkdir -p native_output
+          transcode-cli "$PWD/native_input" \
+            --output "$PWD/native_output" \
+            --workers 2 \
+            --log "$PWD/native_output/transcoder.log"
+          bash .github/scripts/smoke_assert.sh native_input native_output native_output/transcoder.log
+
+      - name: Convert with run.sh
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . venv/bin/activate
+          mkdir -p runsh_media
+          cp native_input/sample_mpeg2.mkv runsh_media/
+          ./run.sh convert "$PWD/runsh_media"
+          test -s runsh_media/sample_mpeg2.mp4
+          test -s runsh_media/sample_mpeg2.mkv
+          codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 runsh_media/sample_mpeg2.mp4 | head -n 1)
+          test "$codec" = "h264"
+          source_codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 runsh_media/sample_mpeg2.mkv | head -n 1)
+          test "$source_codec" = "mpeg2video"
+          grep -q "Successfully converted sample_mpeg2.mkv" transcoder.log
+
+      - name: Convert using DRIVE_PATH from a .env file
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . venv/bin/activate
+          mkdir -p env_media env_from_dotenv
+          cp native_input/sample_mpeg1.avi env_media/
+          printf 'DRIVE_PATH=%s\n' "$PWD/env_media" > .env
+          transcode-cli --output "$PWD/env_from_dotenv" --workers 1 --log "$PWD/env_from_dotenv/transcoder.log"
+          test -s env_from_dotenv/sample_mpeg1.mp4
+          codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 env_from_dotenv/sample_mpeg1.mp4 | head -n 1)
+          test "$codec" = "h264"
+          grep -q "Successfully converted sample_mpeg1.avi" env_from_dotenv/transcoder.log
+
+      - name: Upload install-smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-smoke-logs
+          if-no-files-found: ignore
+          path: |
+            native_output
+            transcoder.log
+            runsh_help.txt
+            bad_workers.log
+            missing_dir.log
+            env_from_dotenv
