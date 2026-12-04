@@ -12,7 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 from typing import Optional
 
 VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.avi', '.mov', '.m4v')
-# Scratch directory for benchmark outputs. /tmp is not necessarily a RAM disk.
+# Scratch directory for the timing files. They are deleted at the end of the run.
 TEMP_OUT_DIR = "/tmp/transcode_bench"
 
 

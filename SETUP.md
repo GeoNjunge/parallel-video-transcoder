@@ -126,10 +126,16 @@ python3 -m utils.rip_vcd /mnt/i/MPEGAV --output ~/vcd_album
 python3 -m utils.rip_vcd /mnt/i/MPEGAV --output ~/vcd_album --auto
 ```
 
-For a batch of files that are already on disk, point the parallel converter at the folder:
+A CD or DVD-RW has one laser. Reading it with several workers makes the drive seek between files. `--stage` copies each file into `media_input` first, then the worker pool reads those local copies. Transcoded files go to `media_output` unless you pass `--output`.
 
 ```bash
-python3 -m converter.parallel_convert /mnt/i/MPEGAV --output ~/vcd_album --workers 4
+python3 -m converter.parallel_convert /mnt/i/MPEGAV --stage --workers 2
+```
+
+For a batch that is already on a hard disk or SSD, point the converter at that folder directly:
+
+```bash
+python3 -m converter.parallel_convert /path/to/media --output ~/vcd_album --workers 4
 ```
 
 ---

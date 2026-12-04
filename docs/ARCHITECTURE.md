@@ -47,7 +47,7 @@ The **Parallel Video Transcoder** is a CLI tool that batch-processes video files
 
 ## Core Components
 
-1. **CLI (`converter/parallel_convert.py`)**: Parses the input directory, worker count, output directory, and log path. `DRIVE_PATH` is an optional default when no directory is passed.
+1. **CLI (`converter/parallel_convert.py`)**: Parses the input directory, worker count, output directory, and log path. `DRIVE_PATH` is an optional default when no directory is passed. `--stage` copies slow media such as a CD into `media_input` one file at a time before the process pool starts.
 2. **Codec detection (`converter/detector.py`)**: Uses FFprobe to read the video codec before any encode starts.
 3. **Process pool**: Uses `ProcessPoolExecutor` so encoding work is not limited by the GIL. Each FFmpeg process is started with `-threads 1`.
 4. **FFmpeg wrapper (`converter/transcode.py`)**: Encodes the video with libx264 and the audio with AAC, then publishes the MP4 with `os.replace()`. With `--output`, a file in a subfolder keeps that folder in its MP4 name, so two inputs named `clip.mkv` do not write the same output.

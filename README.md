@@ -57,7 +57,7 @@ One FFmpeg process will try to use every core it can see. Starting several of th
 
 ### 2. Where the benchmark writes files
 
-`utils/benchmark.py` is a separate tool from normal conversion. It writes temporary outputs under `/tmp/transcode_bench`. That path is only a scratch directory. `/tmp` is not necessarily a RAM disk (`tmpfs`); on many machines it is ordinary disk.
+`utils/benchmark.py` is a separate tool from normal conversion. It writes temporary outputs under `/tmp/transcode_bench` and deletes them when the run finishes. That path is scratch space for the timing files, on whatever filesystem `/tmp` happens to be.
 
 ### 3. Codec check before encoding
 
@@ -168,6 +168,9 @@ Or call the module directly:
 
 ```bash
 python3 -m converter.parallel_convert /path/to/media/folder --workers 4
+
+# CD or DVD: copy one file at a time into media_input, then transcode the copies
+python3 -m converter.parallel_convert /mnt/i/MPEGAV --stage --workers 2
 
 ```
 
